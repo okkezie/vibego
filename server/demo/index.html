@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibeGo Logistics — Demo</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+        Ubuntu, Cantarell, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────────── */
+    .app-header {
+      background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    .app-header h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+    .app-header .header-right { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .app-header .user-badge {
+      background: rgba(255,255,255,.2);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .btn-logout {
+      background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.3);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background .15s;
+    }
+    .btn-logout:hover { background: rgba(255,255,255,.3); }
+    .ws-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.15);
+    }
+    .ws-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e17055;
+      transition: background .3s;
+    }
+    .ws-dot.connected { background: #55efc4; }
+    .ws-dot.connecting { background: #ffeaa7; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+
+    .main-wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Cards ─────────────────────────────────────────────────────────── */
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      padding: 24px;
+    }
+    .card h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h2 .icon { font-size: 20px; }
+
+    /* ── Forms ─────────────────────────────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: #555; }
+    label.field input,
+    label.field select,
+    label.field textarea {
+      padding: 8px 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color .15s;
+    }
+    label.field input:focus,
+    label.field select:focus,
+    label.field textarea:focus {
+      outline: none;
+      border-color: #6c5ce7;
+      box-shadow: 0 0 0 3px rgba(108,92,231,.12);
+    }
+    label.field textarea { resize: vertical; min-height: 60px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      font-family: inherit;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: #6c5ce7; color: #fff; }
+    .btn-primary:hover { background: #5a4bd1; }
+    .btn-primary:disabled { background: #b8b5d4; cursor: not-allowed; }
+    .btn-success { background: #00b894; color: #fff; }
+    .btn-success:hover { background: #00a381; }
+    .btn-danger  { background: #e17055; color: #fff; }
+    .btn-danger:hover  { background: #c9604a; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+
+    .btn-group { display: flex; gap: 8px; margin-top: 12px; }
+
+    /* ── Auth Screen ──────────────────────────────────────────────────── */
+    .auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%);
+    }
+    .auth-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    }
+    .auth-card h1 { text-align: center; font-size: 24px; margin-bottom: 4px; }
+    .auth-card .subtitle { text-align: center; color: #888; font-size: 14px; margin-bottom: 24px; }
+    .auth-tabs {
+      display: flex;
+      border-bottom: 2px solid #eee;
+      margin-bottom: 20px;
+    }
+    .auth-tabs button {
+      flex: 1;
+      padding: 10px;
+      background: none;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      color: #999;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color .15s, border-color .15s;
+      font-family: inherit;
+    }
+    .auth-tabs button.active { color: #6c5ce7; border-bottom-color: #6c5ce7; }
+    .auth-form { display: flex; flex-direction: column; gap: 12px; }
+    .auth-form .btn { margin-top: 4px; }
+
+    /* ── Role toggle ──────────────────────────────────────────────────── */
+    .role-toggle {
+      display: flex;
+      border: 2px solid #6c5ce7;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .role-toggle button {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      color: #6c5ce7;
+      cursor: pointer;
+      transition: all .15s;
+      font-family: inherit;
+    }
+    .role-toggle button.active { background: #6c5ce7; color: #fff; }
+
+    /* ── Tables ────────────────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 10px; background: #f8f9fa; font-weight: 600; color: #555; border-bottom: 2px solid #eee; white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; }
+    tr:hover td { background: #fafafe; }
+    .empty-state { text-align: center; padding: 32px; color: #aaa; font-size: 14px; }
+
+    /* ── Status badges ────────────────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    .badge-pending   { background: #ffeaa7; color: #856404; }
+    .badge-processing, .badge-drivers_notified { background: #74b9ff; color: #0c3d6e; }
+    .badge-accepted, .badge-driver_accepted, .badge-order_created { background: #55efc4; color: #0a5c36; }
+    .badge-in_progress, .badge-in_transit { background: #81ecec; color: #0a5c5c; }
+    .badge-completed, .badge-delivered { background: #00b894; color: #fff; }
+    .badge-cancelled, .badge-declined { background: #fab1a0; color: #6b2f1a; }
+    .badge-failed    { background: #e17055; color: #fff; }
+    .badge-expired   { background: #dfe6e9; color: #636e72; }
+
+    /* ── Activity Log ─────────────────────────────────────────────────── */
+    .log-panel {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 16px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+    .log-entry { color: #b2bec3; }
+    .log-entry .log-time { color: #636e72; margin-right: 8px; }
+    .log-entry.log-ok .log-msg  { color: #55efc4; }
+    .log-entry.log-err .log-msg { color: #ff7675; }
+    .log-entry.log-info .log-msg { color: #74b9ff; }
+    .log-clear {
+      float: right;
+      background: none;
+      border: 1px solid #636e72;
+      color: #636e72;
+      padding: 2px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .log-clear:hover { border-color: #b2bec3; color: #b2bec3; }
+
+    /* ── Dashboard grid ───────────────────────────────────────────────── */
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 768px) {
+      .dash-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Misc ─────────────────────────────────────────────────────────── */
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 1000;
+      animation: slideIn .25s ease-out;
+      box-shadow: 0 4px 16px rgba(0,0,0,.2);
+    }
+    .toast-ok  { background: #00b894; }
+    .toast-err { background: #e17055; }
+    @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .refresh-btn {
+      background: none;
+      border: 1px solid #ddd;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      margin-left: auto;
+      font-family: inherit;
+    }
+    .refresh-btn:hover { background: #f8f9fa; }
+    .driver-id-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .driver-id-input input {
+      width: 80px;
+      padding: 6px 8px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .driver-id-input input:focus {
+      outline: none;
+      border-color: #6c5ce7;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- AUTH SCREEN                                                            -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <h1>📦 VibeGo Logistics</h1>
+    <p class="subtitle">Demo &amp; Testing Console</p>
+
+    <div class="auth-tabs">
+      <button class="active" onclick="switchAuthTab('login')">Login</button>
+      <button onclick="switchAuthTab('register')">Register</button>
+    </div>
+
+    <!-- Login -->
+    <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+      <label class="field">
+        Username
+        <input id="login-user" type="text" required autocomplete="username" placeholder="e.g. john" />
+      </label>
+      <label class="field">
+        Password
+        <input id="login-pass" type="password" required autocomplete="current-password" placeholder="••••••••" />
+      </label>
+      <label class="field">
+        Vehicle ID (drivers only)
+        <input id="login-vehicle" type="number" min="1" placeholder="e.g. 1" />
+      </label>
+      <button type="submit" class="btn btn-primary" id="login-btn">Sign In</button>
+    </form>
+
+    <!-- Register -->
+    <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+      <label class="field">
+        Username
+        <input id="reg-user" type="text" required autocomplete="username" placeholder="e.g. jane" />
+      </label>
+      <label class="field">
+        Email
+        <input id="reg-email" type="email" required autocomplete="email" placeholder="jane@example.com" />
+      </label>
+      <label class="field">
+        Password
+        <input id="reg-pass" type="password" required autocomplete="new-password" placeholder="••••••••" />
+      </label>
+      <label class="field">
+        Role
+        <div class="role-toggle">
+          <button type="button" class="active" onclick="setRegRole(this,'USER')">🙋 Customer</button>
+          <button type="button" onclick="setRegRole(this,'DRIVER')">🚗 Driver</button>
+        </div>
+      </label>
+      <input type="hidden" id="reg-role" value="USER" />
+      <button type="submit" class="btn btn-primary" id="reg-btn">Create Account</button>
+    </form>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- DASHBOARD (shown after login)                                          -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div id="dashboard" class="hidden">
+
+  <!-- Header -->
+  <header class="app-header">
+    <h1>📦 VibeGo Logistics</h1>
+    <div class="header-right">
+      <span id="ws-status" class="ws-status">
+        <span id="ws-dot" class="ws-dot"></span>
+        <span id="ws-label">Offline</span>
+      </span>
+      <span id="header-user" class="user-badge"></span>
+      <button class="btn-logout" onclick="handleLogout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="main-wrap">
+
+    <!-- ── Mode toggle (User / Driver) ──────────────────────────────── -->
+    <div class="card" id="mode-card" style="padding:12px 24px;">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <span style="font-weight:700;font-size:14px;">Mode:</span>
+        <div class="role-toggle" style="max-width:280px;flex:1;">
+          <button id="mode-user" class="active" onclick="switchMode('user')">🙋 Customer</button>
+          <button id="mode-driver" onclick="switchMode('driver')">🚗 Driver</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <!-- CUSTOMER VIEW                                                 -->
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <div id="view-user">
+      <div class="dash-grid">
+
+        <!-- Create Request -->
+        <div class="card">
+          <h2><span class="icon">📤</span> New Delivery Request</h2>
+          <form id="request-form" onsubmit="handleCreateRequest(event)">
+            <div class="form-grid">
+              <label class="field">
+                Package Type
+                <select id="req-type" required>
+                  <option value="electronics">Electronics</option>
+                  <option value="documents">Documents</option>
+                  <option value="clothing">Clothing</option>
+                  <option value="food">Food</option>
+                  <option value="furniture">Furniture</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label class="field">
+                Weight (kg)
+                <input id="req-weight" type="number" step="0.1" min="0.1" required value="2.5" />
+              </label>
+              <label class="field">
+                Urgency
+                <select id="req-urgency" required>
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              <label class="field">
+                Category
+                <select id="req-category" required>
+                  <option value="standard" selected>Standard</option>
+                  <option value="fragile">Fragile</option>
+                  <option value="hazardous">Hazardous</option>
+                  <option value="perishable">Perishable</option>
+                </select>
+              </label>
+              <label class="field">
+                Pickup Location
+                <input id="req-pickup" type="text" required placeholder="123 Main St" />
+              </label>
+              <label class="field">
+                Pickup Latitude
+                <input id="req-pickup-lat" type="number" step="0.000001" placeholder="e.g. 40.7128" />
+              </label>
+              <label class="field">
+                Pickup Longitude
+                <input id="req-pickup-lng" type="number" step="0.000001" placeholder="e.g. -74.0060" />
+              </label>
+              <label class="field">
+                Delivery Location
+                <input id="req-delivery" type="text" required placeholder="456 Oak Ave" />
+              </label>
+              <label class="field">
+                Delivery Latitude
+                <input id="req-delivery-lat" type="number" step="0.000001" placeholder="e.g. 40.7138" />
+              </label>
+              <label class="field">
+                Delivery Longitude
+                <input id="req-delivery-lng" type="number" step="0.000001" placeholder="e.g. -74.0010" />
+              </label>
+              <label class="field full">
+                Description
+                <textarea id="req-desc" placeholder="Optional package description…"></textarea>
+              </label>
+              <label class="field">
+                Fragile?
+                <select id="req-fragile">
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </label>
+            </div>
+            <div class="btn-group">
+              <button type="submit" class="btn btn-primary" id="req-submit-btn">🚀 Submit Request</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- My Requests -->
+        <div class="card">
+          <h2>
+            <span class="icon">📋</span> My Requests
+            <button class="refresh-btn" onclick="loadMyRequests()">↻ Refresh</button>
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Type</th>
+                  <th>From → To</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody id="my-requests-body">
+                <tr><td colspan="5" class="empty-state">No requests yet. Create one!</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Request detail lookup -->
+      <div class="card" style="margin-top:20px;">
+        <h2><span class="icon">🔍</span> Lookup Request Status</h2>
+        <div style="display:flex;gap:8px;align-items:flex-end;">
+          <label class="field" style="flex:0 0 120px;">
+            Request ID
+            <input id="lookup-id" type="number" min="1" placeholder="e.g. 1" />
+          </label>
+          <button class="btn btn-primary btn-sm" style="margin-bottom:1px;" onclick="handleLookupRequest()">Lookup</button>
+        </div>
+        <pre id="lookup-result" style="margin-top:12px;background:#f8f9fa;padding:12px;border-radius:8px;font-size:12px;display:none;overflow-x:auto;max-height:200px;"></pre>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <!-- DRIVER VIEW                                                   -->
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <div id="view-driver" class="hidden">
+      <div class="dash-grid">
+
+        <!-- Pending Notifications -->
+        <div class="card">
+          <h2>
+            <span class="icon">🔔</span> Pending Requests
+            <button class="refresh-btn" onclick="loadPendingNotifications()">↻ Refresh</button>
+          </h2>
+          <div class="driver-id-input">
+            <label style="font-weight:600;">Driver ID:</label>
+            <input id="driver-id" type="number" min="1" value="1" onchange="loadPendingNotifications()" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Notif ID</th>
+                  <th>Request</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="notif-body">
+                <tr><td colspan="5" class="empty-state">No pending notifications.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Driver Orders -->
+        <div class="card">
+          <h2>
+            <span class="icon">🚚</span> My Orders
+            <button class="refresh-btn" onclick="loadDriverOrders()">↻ Refresh</button>
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Request</th>
+                  <th>Vehicle</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="driver-orders-body">
+                <tr><td colspan="5" class="empty-state">No orders yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Order detail lookup -->
+      <div class="card" style="margin-top:20px;">
+        <h2><span class="icon">🔍</span> Lookup Order Details</h2>
+        <div style="display:flex;gap:8px;align-items:flex-end;">
+          <label class="field" style="flex:0 0 120px;">
+            Order ID
+            <input id="order-lookup-id" type="number" min="1" placeholder="e.g. 1" />
+          </label>
+          <button class="btn btn-primary btn-sm" style="margin-bottom:1px;" onclick="handleLookupOrder()">Lookup</button>
+        </div>
+        <pre id="order-lookup-result" style="margin-top:12px;background:#f8f9fa;padding:12px;border-radius:8px;font-size:12px;display:none;overflow-x:auto;max-height:200px;"></pre>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <!-- ACTIVITY LOG                                                  -->
+    <!-- ══════════════════════════════════════════════════════════════ -->
+    <div class="card">
+      <h2>
+        <span class="icon">📜</span> Activity Log
+        <button class="log-clear" onclick="clearLog()">Clear</button>
+      </h2>
+      <div id="log-panel" class="log-panel">
+        <div class="log-entry log-info"><span class="log-time">--:--:--</span><span class="log-msg">SDK demo ready. Login or register to get started.</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- SDK + App Script                                                       -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<script type="module">
+  // ── Import the SDK ────────────────────────────────────────────────────
+  import { createVibeGoClient, VibeGoError } from '/sdk/index.mjs';
+
+  // ── State ─────────────────────────────────────────────────────────────
+  let client = null;
+  let currentUser = null;   // { username, token, role, id, vehicleId }
+  let currentMode = 'user';
+  let myRequests = [];       // customer-created requests (local tracking)
+  let locationWatchId = null;
+  let lastLocation = null;
+
+  const API_BASE = 'http://localhost:8080';
+
+  // ── Helpers ───────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+
+  function ts() {
+    return new Date().toLocaleTimeString('en-US', { hour12: false });
+  }
+
+  function log(msg, type = 'info') {
+    const panel = $('log-panel');
+    const div = document.createElement('div');
+    div.className = `log-entry log-${type}`;
+    div.innerHTML = `<span class="log-time">${ts()}</span><span class="log-msg">${escapeHtml(msg)}</span>`;
+    panel.appendChild(div);
+    panel.scrollTop = panel.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  window.clearLog = function () {
+    $('log-panel').innerHTML = '';
+    log('Log cleared.');
+  };
+
+  function toast(msg, ok = true) {
+    const el = document.createElement('div');
+    el.className = `toast ${ok ? 'toast-ok' : 'toast-err'}`;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  function badge(status) {
+    const cls = (status || 'pending').toLowerCase().replace(/ /g, '_');
+    return `<span class="badge badge-${cls}">${escapeHtml(status || 'N/A')}</span>`;
+  }
+
+  function shortDate(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch { return iso; }
+  }
+
+  function truncate(s, n = 28) {
+    if (!s) return '—';
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+
+  // ── Auth Tab Switching ────────────────────────────────────────────────
+  window.switchAuthTab = function (tab) {
+    const tabs = document.querySelectorAll('.auth-tabs button');
+    tabs.forEach(t => t.classList.remove('active'));
+    if (tab === 'login') {
+      tabs[0].classList.add('active');
+      $('login-form').classList.remove('hidden');
+      $('register-form').classList.add('hidden');
+    } else {
+      tabs[1].classList.add('active');
+      $('login-form').classList.add('hidden');
+      $('register-form').classList.remove('hidden');
+    }
+  };
+
+  window.setRegRole = function (btn, role) {
+    document.querySelectorAll('.role-toggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    $('reg-role').value = role;
+  };
+
+  // ── Register ──────────────────────────────────────────────────────────
+  window.handleRegister = async function (e) {
+    e.preventDefault();
+    const btn = $('reg-btn');
+    btn.disabled = true;
+    btn.textContent = 'Creating…';
+
+    const username = $('reg-user').value.trim();
+    const email    = $('reg-email').value.trim();
+    const password = $('reg-pass').value;
+    const role     = $('reg-role').value;
+
+    try {
+      client = createVibeGoClient({ baseUrl: API_BASE });
+      log(`SDK → auth.register({ username: "${username}", role: "${role}" })`, 'info');
+      const user = await client.auth.register({ username, password, email, role });
+      log(`✓ Registered user "${user.username || username}" (role: ${role})`, 'ok');
+      toast('Account created! You can now log in.');
+      switchAuthTab('login');
+      $('login-user').value = username;
+      $('login-pass').value = password;
+    } catch (err) {
+      const msg = err instanceof VibeGoError
+        ? `Registration failed: ${err.friendlyMessage}`
+        : `Registration failed: ${err.message}`;
+      log(msg, 'err');
+      toast('Registration failed', false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Create Account';
+    }
+  };
+
+  // ── Login ─────────────────────────────────────────────────────────────
+  window.handleLogin = async function (e) {
+    e.preventDefault();
+    const btn = $('login-btn');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+
+    const username = $('login-user').value.trim();
+    const password = $('login-pass').value;
+    const selectedVehicleId = $('login-vehicle')?.value ? Number($('login-vehicle').value) : undefined;
+
+    try {
+      client = createVibeGoClient({ baseUrl: API_BASE });
+      log(`SDK → auth.login({ username: "${username}"${selectedVehicleId ? `, vehicleId: ${selectedVehicleId}` : ''} })`, 'info');
+      const resp = await client.auth.login({ username, password, vehicleId: selectedVehicleId });
+      currentUser = {
+        username: resp.username,
+        token: resp.token,
+        role: resp.role,
+        id: resp.userId,
+        vehicleId: resp.vehicleId ?? selectedVehicleId,
+      };
+      log(`✓ Logged in as "${resp.username}" — token stored automatically`, 'ok');
+      toast(`Welcome, ${resp.username}!`);
+      showDashboard();
+    } catch (err) {
+      const msg = err instanceof VibeGoError
+        ? `Login failed: ${err.friendlyMessage}`
+        : `Login failed: ${err.message}`;
+      log(msg, 'err');
+      toast('Login failed', false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
+    }
+  };
+
+  // ── Logout ────────────────────────────────────────────────────────────
+  window.handleLogout = function () {
+    if (client) {
+      client.realtime.disconnect();
+      client.auth.logout();
+    }
+    stopLocationTracking();
+    updateWsStatus('offline');
+    log('Logged out. Token cleared. WebSocket disconnected.', 'info');
+    currentUser = null;
+    myRequests = [];
+    $('auth-screen').classList.remove('hidden');
+    $('dashboard').classList.add('hidden');
+  };
+
+  // ── Show Dashboard ────────────────────────────────────────────────────
+  async function showDashboard() {
+    $('auth-screen').classList.add('hidden');
+    $('dashboard').classList.remove('hidden');
+    $('header-user').textContent = `👤 ${currentUser.username}`;
+    if (!currentUser.id && client) {
+      try {
+        const users = await client.users.list();
+        const match = users.find((user) => user.username === currentUser.username);
+        if (match) {
+          currentUser.id = match.id;
+        }
+      } catch (err) {
+        const msg = err instanceof VibeGoError
+          ? `Failed to resolve user id for location tracking: ${err.friendlyMessage}`
+          : `Failed to resolve user id for location tracking: ${err.message}`;
+        log(msg, 'err');
+      }
+    }
+    if (currentUser.role === 'DRIVER') {
+      currentMode = 'driver';
+      $('mode-card').classList.add('hidden');
+      $('view-user').classList.add('hidden');
+      $('view-driver').classList.remove('hidden');
+    } else {
+      currentMode = 'user';
+      $('mode-card').classList.add('hidden');
+      $('view-user').classList.remove('hidden');
+      $('view-driver').classList.add('hidden');
+    }
+    switchMode(currentMode);
+    connectWebSocket();
+    startLocationTracking();
+  }
+
+  // ── WebSocket Status ───────────────────────────────────────────────
+  function updateWsStatus(state) {
+    const dot = $('ws-dot');
+    const label = $('ws-label');
+    dot.className = 'ws-dot';
+    if (state === 'connected') {
+      dot.classList.add('connected');
+      label.textContent = 'Live';
+    } else if (state === 'connecting') {
+      dot.classList.add('connecting');
+      label.textContent = 'Connecting…';
+    } else {
+      label.textContent = 'Offline';
+    }
+  }
+
+  function startLocationTracking() {
+    if (!client || !navigator.geolocation || !currentUser || !currentUser.id) {
+      return;
+    }
+    if (locationWatchId !== null) {
+      return;
+    }
+    locationWatchId = navigator.geolocation.watchPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        const payload = currentUser.role === 'DRIVER'
+          ? { driverId: currentUser.id, latitude, longitude, active: true, vehicleId: currentUser.vehicleId }
+          : { userId: currentUser.id, latitude, longitude, active: true };
+        if (!lastLocation ||
+          Math.abs(lastLocation.latitude - latitude) > 0.00005 ||
+          Math.abs(lastLocation.longitude - longitude) > 0.00005) {
+          lastLocation = { latitude, longitude };
+          try {
+            await client.locations.record(payload);
+            log(`📍 Location updated (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`, 'info');
+          } catch (err) {
+            const msg = err instanceof VibeGoError
+              ? `Location update failed: ${err.friendlyMessage}`
+              : `Location update failed: ${err.message}`;
+            log(msg, 'err');
+          }
+        }
+      },
+      (err) => {
+        log(`Location tracking error: ${err.message}`, 'err');
+      },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 },
+    );
+  }
+
+  function stopLocationTracking() {
+    if (locationWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(locationWatchId);
+      locationWatchId = null;
+      lastLocation = null;
+    }
+  }
+
+  // ── WebSocket Connection ───────────────────────────────────────────
+  function connectWebSocket() {
+    if (!client || !client.auth.isAuthenticated()) return;
+
+    updateWsStatus('connecting');
+    log('WS → Connecting to real-time updates…', 'info');
+
+    // Set up lifecycle callbacks
+    client.realtime.onConnect(() => {
+      updateWsStatus('connected');
+      log('✓ WebSocket connected — receiving live updates', 'ok');
+    });
+
+    client.realtime.onDisconnect(() => {
+      updateWsStatus('offline');
+      log('WebSocket disconnected', 'info');
+    });
+
+    client.realtime.onError((err) => {
+      log(`WebSocket error: ${err}`, 'err');
+    });
+
+    // Subscribe to user-specific channels BEFORE connecting
+    // (they'll be queued and activated once STOMP is connected)
+
+    // Request updates (for customers)
+    client.realtime.onRequestUpdate((event) => {
+      log(`🔔 [LIVE] Request update: ${event.message}`, 'ok');
+      toast(`📦 ${event.message}`);
+      // Auto-refresh the request list
+      loadMyRequests();
+    });
+
+    // Order updates (for drivers)
+    client.realtime.onOrderUpdate((event) => {
+      log(`🔔 [LIVE] Order update: ${event.message}`, 'ok');
+      toast(`🚚 ${event.message}`);
+      // Auto-refresh driver orders
+      loadDriverOrders();
+    });
+
+    // New driver notifications
+    client.realtime.onNotification((event) => {
+      log(`🔔 [LIVE] Notification: ${event.message}`, 'ok');
+      toast(`🔔 ${event.message}`);
+      // Auto-refresh pending notifications
+      loadPendingNotifications();
+    });
+
+    // Location updates
+    client.realtime.onLocationUpdate((event) => {
+      if (event.latitude && event.longitude) {
+        log(`📡 [LIVE] Location sync (${Number(event.latitude).toFixed(5)}, ${Number(event.longitude).toFixed(5)})`, 'info');
+      } else {
+        log(`📡 [LIVE] Location update: ${event.message}`, 'info');
+      }
+    });
+
+    // Connect
+    client.realtime.connect();
+  }
+
+  // ── Mode Switch ───────────────────────────────────────────────────────
+  window.switchMode = function (mode) {
+    if (currentUser && currentUser.role === 'DRIVER') {
+      mode = 'driver';
+    } else if (currentUser && currentUser.role === 'USER') {
+      mode = 'user';
+    }
+    currentMode = mode;
+    $('mode-user').classList.toggle('active', mode === 'user');
+    $('mode-driver').classList.toggle('active', mode === 'driver');
+    $('view-user').classList.toggle('hidden', mode !== 'user');
+    $('view-driver').classList.toggle('hidden', mode !== 'driver');
+    if (mode === 'driver') {
+      loadPendingNotifications();
+      loadDriverOrders();
+    }
+  };
+
+  // ── Create Delivery Request ───────────────────────────────────────────
+  window.handleCreateRequest = async function (e) {
+    e.preventDefault();
+    const btn = $('req-submit-btn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting…';
+
+    const payload = {
+      userId:           currentUser.username,
+      packageType:      $('req-type').value,
+      weight:           parseFloat($('req-weight').value),
+      fragility:        $('req-fragile').value === 'true',
+      description:      $('req-desc').value || undefined,
+      urgency:          $('req-urgency').value,
+      category:         $('req-category').value,
+      pickupLocation:   $('req-pickup').value,
+      pickupLatitude:   $('req-pickup-lat').value ? Number($('req-pickup-lat').value) : null,
+      pickupLongitude:  $('req-pickup-lng').value ? Number($('req-pickup-lng').value) : null,
+      deliveryLocation: $('req-delivery').value,
+      deliveryLatitude: $('req-delivery-lat').value ? Number($('req-delivery-lat').value) : null,
+      deliveryLongitude:$('req-delivery-lng').value ? Number($('req-delivery-lng').value) : null,
+    };
+
+    try {
+      log(`SDK → requests.create({ packageType: "${payload.packageType}", weight: ${payload.weight}, urgency: "${payload.urgency}" })`, 'info');
+      const req = await client.requests.create(payload);
+      log(`✓ Request #${req.id} created — status: ${req.status}`, 'ok');
+      toast(`Request #${req.id} created!`);
+      myRequests.unshift(req);
+      renderMyRequests();
+      $('request-form').reset();
+    } catch (err) {
+      const msg = err instanceof VibeGoError
+        ? `Create request failed: ${err.friendlyMessage}`
+        : `Create request failed: ${err.message}`;
+      log(msg, 'err');
+      toast('Failed to create request', false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🚀 Submit Request';
+    }
+  };
+
+  // ── Load My Requests (refresh via status lookup) ──────────────────────
+  window.loadMyRequests = async function () {
+    if (myRequests.length === 0) return;
+    log(`SDK → Refreshing ${myRequests.length} tracked request(s)…`, 'info');
+    try {
+      const updated = await Promise.all(
+        myRequests.map(r => client.requests.getStatus(r.id).catch(() => r))
+      );
+      myRequests = updated;
+      renderMyRequests();
+      log(`✓ Refreshed ${updated.length} request(s)`, 'ok');
+    } catch (err) {
+      log(`Refresh failed: ${err.message}`, 'err');
+    }
+  };
+
+  function renderMyRequests() {
+    const tbody = $('my-requests-body');
+    if (myRequests.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No requests yet. Create one!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = myRequests.map(r => `
+      <tr>
+        <td><strong>#${r.id}</strong></td>
+        <td>${escapeHtml(r.packageType || '—')}</td>
+        <td title="${escapeHtml(r.pickupLocation || '')} → ${escapeHtml(r.deliveryLocation || '')}">${truncate(r.pickupLocation, 14)} → ${truncate(r.deliveryLocation, 14)}</td>
+        <td>${badge(r.status)}</td>
+        <td>${shortDate(r.createdAt)}</td>
+      </tr>
+    `).join('');
+  }
+
+  // ── Lookup Request ────────────────────────────────────────────────────
+  window.handleLookupRequest = async function () {
+    const id = parseInt($('lookup-id').value);
+    if (!id) return;
+    const pre = $('lookup-result');
+    try {
+      log(`SDK → requests.getStatus(${id})`, 'info');
+      const req = await client.requests.getStatus(id);
+      log(`✓ Request #${id} — status: ${req.status}`, 'ok');
+      pre.style.display = 'block';
+      pre.textContent = JSON.stringify(req, null, 2);
+    } catch (err) {
+      log(`Lookup failed: ${err.message}`, 'err');
+      pre.style.display = 'block';
+      pre.textContent = `Error: ${err.message}`;
+    }
+  };
+
+  // ── Load Pending Notifications (Driver) ───────────────────────────────
+  window.loadPendingNotifications = async function () {
+    const driverId = parseInt($('driver-id').value);
+    if (!driverId) return;
+    const tbody = $('notif-body');
+    try {
+      log(`SDK → notifications.getPending(${driverId})`, 'info');
+      const notifs = await client.notifications.getPending(driverId);
+      log(`✓ Found ${notifs.length} pending notification(s) for driver #${driverId}`, 'ok');
+
+      if (notifs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No pending notifications.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = notifs.map(n => `
+        <tr>
+          <td><strong>#${n.id}</strong></td>
+          <td>#${n.requestId}</td>
+          <td title="${escapeHtml(n.message || '')}">${truncate(n.message, 30)}</td>
+          <td>${badge(n.status)}</td>
+          <td>
+            ${n.status === 'PENDING' ? `
+              <button class="btn btn-success btn-sm" onclick="handleRespondNotification(${n.id}, true, ${driverId})">✓ Accept</button>
+              <button class="btn btn-danger btn-sm" onclick="handleRespondNotification(${n.id}, false, ${driverId})">✗ Decline</button>
+            ` : '—'}
+          </td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      log(`Load notifications failed: ${err.message}`, 'err');
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Error loading notifications.</td></tr>`;
+    }
+  };
+
+  // ── Respond to Notification ───────────────────────────────────────────
+  window.handleRespondNotification = async function (notifId, accept, driverId) {
+    const action = accept ? 'accept' : 'decline';
+    try {
+      log(`SDK → notifications.respond(${notifId}, { accept: ${accept}, driverId: ${driverId} })`, 'info');
+      const result = await client.notifications.respond(notifId, { accept, driverId });
+      log(`✓ Notification #${notifId} ${action}ed — new status: ${result.status}`, 'ok');
+      toast(`Request ${action}ed!`);
+      loadPendingNotifications();
+      if (accept) loadDriverOrders();
+    } catch (err) {
+      const msg = err instanceof VibeGoError
+        ? `${action} failed: ${err.friendlyMessage}`
+        : `${action} failed: ${err.message}`;
+      log(msg, 'err');
+      toast(`Failed to ${action}`, false);
+    }
+  };
+
+  // ── Load Driver Orders ────────────────────────────────────────────────
+  window.loadDriverOrders = async function () {
+    const driverId = parseInt($('driver-id').value);
+    if (!driverId) return;
+    const tbody = $('driver-orders-body');
+    try {
+      log(`SDK → orders.getByDriver(${driverId})`, 'info');
+      const orders = await client.orders.getByDriver(driverId);
+      log(`✓ Found ${orders.length} order(s) for driver #${driverId}`, 'ok');
+
+      if (orders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No orders yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = orders.map(o => `
+        <tr>
+          <td><strong>#${o.id}</strong></td>
+          <td>#${o.requestId}</td>
+          <td>#${o.vehicleId}</td>
+          <td>${badge(o.status)}</td>
+          <td>
+            ${o.status !== 'CANCELLED' && o.status !== 'COMPLETED' ? `
+              <button class="btn btn-danger btn-sm" onclick="handleCancelOrder(${o.id})">Cancel</button>
+            ` : '—'}
+          </td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      log(`Load orders failed: ${err.message}`, 'err');
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Error loading orders.</td></tr>`;
+    }
+  };
+
+  // ── Cancel Order ──────────────────────────────────────────────────────
+  window.handleCancelOrder = async function (orderId) {
+    try {
+      log(`SDK → orders.cancel(${orderId})`, 'info');
+      const result = await client.orders.cancel(orderId);
+      log(`✓ Order #${orderId} cancelled — status: ${result.status}`, 'ok');
+      toast(`Order #${orderId} cancelled`);
+      loadDriverOrders();
+    } catch (err) {
+      log(`Cancel failed: ${err.message}`, 'err');
+      toast('Cancel failed', false);
+    }
+  };
+
+  // ── Lookup Order ──────────────────────────────────────────────────────
+  window.handleLookupOrder = async function () {
+    const id = parseInt($('order-lookup-id').value);
+    if (!id) return;
+    const pre = $('order-lookup-result');
+    try {
+      log(`SDK → orders.get(${id})`, 'info');
+      const order = await client.orders.get(id);
+      log(`✓ Order #${id} — status: ${order.status}`, 'ok');
+      pre.style.display = 'block';
+      pre.textContent = JSON.stringify(order, null, 2);
+    } catch (err) {
+      log(`Order lookup failed: ${err.message}`, 'err');
+      pre.style.display = 'block';
+      pre.textContent = `Error: ${err.message}`;
+    }
+  };
+</script>
+
+</body>
+</html>
