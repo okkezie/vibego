@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- Console appender with async wrapper for non-blocking logging -->
+    <appender name="CONSOLE_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <!-- Don't block when queue is full, drop messages instead -->
+        <neverBlock>true</neverBlock>
+        <!-- Queue size for async logging -->
+        <queueSize>1024</queueSize>
+        <!-- Include caller info for debugging -->
+        <includeCallerData>true</includeCallerData>
+        <!-- Discarding threshold - 0 means never discard INFO/WARN/TRACE/DEBUG -->
+        <discardingThreshold>0</discardingThreshold>
+        <appender-ref ref="CONSOLE"/>
+    </appender>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSS'Z'} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- File appender with async wrapper -->
+    <appender name="FILE_ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+        <neverBlock>true</neverBlock>
+        <queueSize>2048</queueSize>
+        <includeCallerData>true</includeCallerData>
+        <discardingThreshold>0</discardingThreshold>
+        <appender-ref ref="FILE"/>
+    </appender>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/vibego-logistics.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/vibego-logistics.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSS'Z'} [%thread] %-5level %logger{36} [%X{requestId}] - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Application logging levels -->
+    <logger name="com.vibego.logistics" level="DEBUG" additivity="false">
+        <appender-ref ref="CONSOLE_ASYNC"/>
+        <appender-ref ref="FILE_ASYNC"/>
+    </logger>
+
+    <!-- Spring framework logging -->
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="org.springframework.web" level="DEBUG"/>
+    <logger name="org.springframework.security" level="INFO"/>
+    <logger name="org.springframework.data.mongodb" level="INFO"/>
+
+    <!-- Reactor/Netty logging -->
+    <logger name="reactor" level="INFO"/>
+    <logger name="io.netty" level="WARN"/>
+
+    <!-- MongoDB driver logging -->
+    <logger name="org.mongodb.driver" level="INFO"/>
+
+    <!-- Root logger -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE_ASYNC"/>
+        <appender-ref ref="FILE_ASYNC"/>
+    </root>
+</configuration>

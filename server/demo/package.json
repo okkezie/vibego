@@ -1,0 +1,10 @@
+{
+  "name": "vibego-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Demo frontend for the VibeGo Logistics SDK",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}
